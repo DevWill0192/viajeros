@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Prueba de Ruta Moteros - Tiempo Real</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+    <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-directions/v4.1.1/mapbox-gl-directions.js"></script>
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-directions/v4.1.1/mapbox-gl-directions.css">
+    <style>
+        body { margin: 0; padding: 0; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .info-panel {
+            position: absolute; top: 10px; left: 10px; z-index: 1;
+            background: white; padding: 10px; border-radius: 8px; font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+<div class="info-panel">
+    <strong>Sala: MOTO-7721</strong><br>
+    Simulando movimiento...
+</div>
+<div id="map"></div>
+
+<script>
+    // No guardar tokens en el repositorio. Se toma de localStorage o se solicita una vez.
+    const storedToken = localStorage.getItem('MAPBOX_PUBLIC_TOKEN');
+    const mapboxToken = storedToken || prompt('Pega tu token publico de Mapbox (pk...):');
+    if (mapboxToken) {
+        mapboxgl.accessToken = mapboxToken.trim();
+        localStorage.setItem('MAPBOX_PUBLIC_TOKEN', mapboxgl.accessToken);
+    } else {
+        throw new Error('No se proporciono token de Mapbox.');
+    }
+
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/streets-v12',
+        center: [-74.1338, 4.6009],
+        zoom: 14
+    });
+
+    // --- CONFIGURACIÓN DE LA RUTA INTELIGENTE ---
+    const directions = new MapboxDirections({
+        accessToken: mapboxgl.accessToken,
+        unit: 'metric',
+        profile: 'mapbox/driving', // Perfil de conducción
+        alternatives: false,
+        congestion: true, // Muestra tráfico si está disponible
+        controls: {
+            inputs: true,
+            instructions: false, // Ocultamos texto para dejar ver el mapa
+            profileSwitcher: false
+        }
+    });
+
+    // Añadimos el buscador de ruta arriba a la derecha
+    map.addControl(directions, 'top-right');
+
+    // --- SECCIÓN DE MOTEROS (TUS PUNTOS ROJOS) ---
+    let moterosGeoJSON = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_1" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338, 4.6009] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_2" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0002, 4.6009 + 0.0002] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_3" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0004, 4.6009 + 0.0004] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_4" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0006, 4.6009 + 0.0006] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_5" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0008, 4.6009 + 0.0008] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_6" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0010, 4.6009 + 0.0010] }
+            },
+            {
+                "type": "Feature",
+                "properties": { "id": "motero_7" },
+                "geometry": { "type": "Point", "coordinates": [-74.1338 + 0.0012, 4.6009 + 0.0012] }
+            }
+        ]
+    };
+
+    map.on('load', () => {
+        map.addSource('moteros-source', {
+            type: 'geojson',
+            data: moterosGeoJSON
+        });
+
+        map.addLayer({
+            id: 'puntos-moteros',
+            type: 'circle',
+            source: 'moteros-source',
+            paint: {
+                'circle-radius': 9,
+                'circle-color': '#FF0000',
+                'circle-stroke-width': 3,
+                'circle-stroke-color': '#FFFFFF'
+            }
+        });
+
+        // motero_1 toma la ubicación real del dispositivo (si el usuario da permiso)
+        if ('geolocation' in navigator) {
+            navigator.geolocation.watchPosition(
+                (position) => {
+                    const { longitude, latitude } = position.coords;
+                    moterosGeoJSON.features[0].geometry.coordinates = [longitude, latitude];
+                    map.getSource('moteros-source').setData(moterosGeoJSON);
+                },
+                (error) => {
+                    console.warn('No se pudo obtener la ubicación del dispositivo:', error.message);
+                },
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 5000,
+                    timeout: 10000
+                }
+            );
+        } else {
+            console.warn('Geolocalización no soportada por este navegador.');
+        }
+    });
+</script>
+
+</body>
+</html>
